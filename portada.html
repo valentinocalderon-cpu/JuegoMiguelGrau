@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Portada · Defensa del Huáscar</title>
+<style>
+  :root{ --ink:#06121c; --brass:#c79a4b; --parch:#ece3cf; --foam:#6fb6cf; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; min-height:100%; background:#06121c; color:var(--parch);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+  .wrap{ max-width:1320px; margin:0 auto; padding:18px; display:flex; flex-direction:column; align-items:center; gap:14px; }
+  h1.page{ font-family:Georgia,"Times New Roman",serif; color:var(--brass); font-size:20px; margin:8px 0 0; text-align:center; }
+  .hint{ color:#9fb3bf; font-size:13px; text-align:center; max-width:760px; line-height:1.5; }
+  canvas{ width:100%; max-width:1280px; height:auto; border-radius:12px; box-shadow:0 18px 50px rgba(0,0,0,.6);
+    border:1px solid #1d3e52; background:#0b2a3d; image-rendering:auto; }
+  .bar{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:center; }
+  .bar label{ font-size:13px; color:#cddbe4; }
+  input{ background:#08161f; border:1px solid #2a5067; color:var(--parch); border-radius:8px; padding:9px 12px; font-size:14px; width:340px; max-width:80vw; }
+  button{ cursor:pointer; border:none; background:var(--brass); color:#10202b; font-weight:800; font-size:15px; padding:11px 20px; border-radius:10px; }
+  button:hover{ background:#d8ad5f; }
+  button.ghost{ background:transparent; color:var(--parch); border:1px solid #2a5067; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="page">Portada · Defensa del Huáscar</h1>
+  <canvas id="cv" width="1280" height="800"></canvas>
+  <div class="bar">
+    <label for="nm">Nombre y apellido:</label>
+    <input id="nm" maxlength="60" value="Felipe Valentino Calderón Hurtado" />
+    <button id="dl">⬇ Descargar portada (PNG)</button>
+    <button class="ghost" id="pr">🖨 Imprimir</button>
+  </div>
+  <div class="hint">Escribe tu nombre (puedes añadir a tus compañeros separados por coma) y pulsa
+    <b>Descargar</b> para guardar <b>portada.png</b>. La portada usa los gráficos reales del juego.</div>
+</div>
+
+<script src="js/assets.js"></script>
+<script>
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const W=cv.width, H=cv.height;
+const IMG={}; let pend=0;
+const need=['huascar','grau','fort','enemy_boss','torre','canon'];
+function load(){
+  need.forEach(k=>{ if(!ASSETS[k]) return; pend++; const im=new Image();
+    im.onload=()=>{ if(--pend<=0) render(); }; im.onerror=()=>{ if(--pend<=0) render(); }; im.src=ASSETS[k]; IMG[k]=im; });
+  if(pend===0) render();
+}
+function fitW(img,w){ return { w, h: img.height*(w/img.width) }; }
+
+function render(){
+  const name=(document.getElementById('nm').value||'').trim() || 'Tu nombre y apellido';
+  ctx.clearRect(0,0,W,H);
+
+  // --- Mar al amanecer ---
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#1a5170'); g.addColorStop(0.45,'#103048'); g.addColorStop(1,'#081a2a');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  // sol/halo
+  const sx=1040, sy=150;
+  let rg=ctx.createRadialGradient(sx,sy,8,sx,sy,260);
+  rg.addColorStop(0,'rgba(255,228,170,0.75)'); rg.addColorStop(1,'rgba(255,228,170,0)');
+  ctx.fillStyle=rg; ctx.beginPath(); ctx.arc(sx,sy,260,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='rgba(255,238,200,0.95)'; ctx.beginPath(); ctx.arc(sx,sy,34,0,Math.PI*2); ctx.fill();
+  // olas
+  ctx.strokeStyle='rgba(150,200,224,0.13)'; ctx.lineWidth=2;
+  for(let row=0;row<16;row++){ const y0=row*30+360; ctx.beginPath();
+    for(let x=0;x<=W;x+=26){ const y=y0+Math.sin(x*0.02+row)*4; x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);} ctx.stroke(); }
+  // reflejo del sol en el agua
+  ctx.fillStyle='rgba(255,226,170,0.10)'; ctx.fillRect(sx-60,360,120,H-360);
+
+  // --- Escena naval ---
+  // Fuerte a la izquierda
+  if(IMG.fort && IMG.fort.width){ const f=fitW(IMG.fort, 300); ctx.drawImage(IMG.fort, -40, H-f.h-30, f.w, f.h); }
+  // Jefe a la derecha (acercándose)
+  if(IMG.enemy_boss && IMG.enemy_boss.width){ const b=fitW(IMG.enemy_boss, 320);
+    ctx.save(); ctx.globalAlpha=0.96; ctx.drawImage(IMG.enemy_boss, W-b.w-40, 470, b.w, b.h); ctx.restore(); }
+  // Huáscar protagonista, al centro
+  if(IMG.huascar && IMG.huascar.width){ const hh=fitW(IMG.huascar, 460);
+    // sombra/estela
+    ctx.fillStyle='rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(W/2, 520+hh.h*0.42, hh.w*0.45, 22, 0,0,Math.PI*2); ctx.fill();
+    ctx.drawImage(IMG.huascar, W/2-hh.w/2, 430, hh.w, hh.h); }
+
+  // --- Retrato de Grau (medallón) ---
+  if(IMG.grau && IMG.grau.width){
+    const cx=180, cy=470, r=120;
+    ctx.save();
+    let hg=ctx.createRadialGradient(cx,cy,10,cx,cy,r+30);
+    hg.addColorStop(0,'rgba(199,154,75,0.35)'); hg.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=hg; ctx.fillRect(cx-r-30,cy-r-30,(r+30)*2,(r+30)*2);
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.closePath(); ctx.clip();
+    const gw=fitW(IMG.grau, r*2.1); ctx.drawImage(IMG.grau, cx-gw.w/2, cy-r-6, gw.w, gw.h);
+    ctx.restore();
+    ctx.strokeStyle='rgba(199,154,75,0.85)'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.stroke();
+    ctx.fillStyle='#ece3cf'; ctx.font='italic 18px Georgia,serif'; ctx.textAlign='center';
+    ctx.fillText('Miguel Grau', cx, cy+r+28);
+    ctx.fillStyle='#c79a4b'; ctx.font='13px system-ui,sans-serif';
+    ctx.fillText('El Caballero de los Mares', cx, cy+r+48);
+  }
+
+  // --- Viñeta ---
+  let vg=ctx.createRadialGradient(W/2,H/2,H*0.34,W/2,H/2,H*0.95);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,0.62)');
+  ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+
+  // --- Títulos ---
+  ctx.textAlign='center';
+  ctx.fillStyle='#c79a4b'; ctx.font='bold 18px system-ui,sans-serif';
+  ctx.fillText('G U E R R A   D E L   P A C Í F I C O   ·   1 8 7 9', W/2, 72);
+  // título principal con sombra
+  ctx.save();
+  ctx.shadowColor='rgba(0,0,0,0.55)'; ctx.shadowBlur=18; ctx.shadowOffsetY=4;
+  ctx.fillStyle='#ece3cf'; ctx.font='bold 76px Georgia,"Times New Roman",serif';
+  ctx.fillText('DEFENSA DEL HUÁSCAR', W/2, 150);
+  ctx.restore();
+  ctx.fillStyle='#6fb6cf'; ctx.font='italic 34px Georgia,serif';
+  ctx.fillText('Oleadas del Pacífico', W/2, 198);
+  ctx.fillStyle='rgba(236,227,207,0.9)'; ctx.font='17px system-ui,sans-serif';
+  ctx.fillText('Tower Defense educativo · La campaña marítima de Miguel Grau y el monitor Huáscar', W/2, 232);
+
+  // --- Placa del autor (parche) ---
+  const pw=760, ph=92, px=(W-pw)/2, py=H-ph-34;
+  ctx.fillStyle='rgba(8,16,22,0.74)'; ctx.fillRect(px,py,pw,ph);
+  ctx.strokeStyle='#c79a4b'; ctx.lineWidth=3; ctx.strokeRect(px,py,pw,ph);
+  ctx.fillStyle='#c79a4b'; ctx.font='bold 13px system-ui,sans-serif'; ctx.textAlign='center';
+  ctx.fillText('T R A B A J O   R E A L I Z A D O   P O R', W/2, py+30);
+  ctx.fillStyle='#ffd24d'; ctx.font='bold 34px Georgia,serif';
+  // ajustar tamaño si el nombre es largo
+  let fs=34; ctx.font='bold '+fs+'px Georgia,serif';
+  while(ctx.measureText(name).width>pw-50 && fs>16){ fs-=2; ctx.font='bold '+fs+'px Georgia,serif'; }
+  ctx.fillText(name, W/2, py+68);
+  ctx.textAlign='left';
+}
+
+document.getElementById('nm').addEventListener('input', render);
+document.getElementById('dl').addEventListener('click', ()=>{
+  const a=document.createElement('a'); a.download='portada.png'; a.href=cv.toDataURL('image/png'); a.click();
+});
+document.getElementById('pr').addEventListener('click', ()=>window.print());
+load();
+</script>
+</body>
+</html>

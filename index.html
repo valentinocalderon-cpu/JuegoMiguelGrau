@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Defensa del Huáscar — Oleadas del Pacífico</title>
+
+  <!-- Hoja de estilos (separada del HTML) -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+<div id="shell">
+
+  <!-- HUD -->
+  <div id="topbar">
+    <div class="brand">Defensa del <b>Huáscar</b></div>
+    <div class="stats">
+      <div class="chip"><span class="k">Fuerte</span><span class="v" id="hpTxt">100</span>
+        <span class="bar"><i id="hpBar"></i></span></div>
+      <div class="chip res"><span class="k">Recursos</span><span class="v" id="resTxt">160</span></div>
+      <div class="chip lvl"><span class="k">Nivel</span><span class="v" id="lvlTxt">1 / 3</span></div>
+      <div class="chip wave" id="waveChip"><span class="k">Oleada</span><span class="v" id="waveTxt">—</span><span class="pips" id="wavePips"></span></div>
+      <div class="chip"><span class="k">Puntaje</span><span class="v" id="scoreTxt">0</span></div>
+      <div class="chip diff"><span class="k">Dificultad</span><span class="v" id="diffTxt">Normal</span></div>
+    </div>
+    <button class="tbtn" id="voiceBtn"><span class="dot"></span><span id="voiceLbl">Voz: OFF</span></button>
+    <button class="tbtn" id="soundBtn">🔊 Sonido</button>
+    <button class="tbtn" id="ffBtn">» Veloc.</button>
+    <button class="tbtn act" id="ultBtn" title="Furia de Grau (tecla Q)">⚡ Furia</button>
+    <button class="tbtn act" id="repairBtn" title="Reparar fuerte (tecla H)">❤ +25</button>
+    <button class="tbtn" id="pauseBtn">⏸ Pausa</button>
+  </div>
+
+  <!-- Escenario -->
+  <div id="stage">
+    <canvas id="board" width="1024" height="600"></canvas>
+    <div id="voiceToast"></div>
+    <!-- Tarjeta deslizante de logro desbloqueado -->
+    <div id="achToast">
+      <div class="achT_ic" id="achT_ic">🏅</div>
+      <div class="achT_txt">
+        <div class="achT_kic">Logro desbloqueado</div>
+        <div class="achT_nm" id="achT_nm"></div>
+        <div class="achT_ds" id="achT_ds"></div>
+      </div>
+    </div>
+
+    <!-- Menú -->
+    <div class="overlay show" id="ovMenu">
+      <div class="card">
+        <div class="eyebrow">Guerra del Pacífico · 1879</div>
+        <h1>Defensa del Huáscar</h1>
+        <h2 style="color:var(--brass);font-size:18px;margin-top:-2px">Oleadas del Pacífico</h2>
+        <p>Comanda las baterías costeras del Callao y al monitor <b>Huáscar</b>. Resiste
+        <b>oleadas por fases</b> de dificultad creciente a lo largo de <b>3 niveles</b> y enfrenta
+        al jefe final: el blindado enemigo <b>Almirante Cochrane</b>.</p>
+        <div class="help">
+          <div><b>Clic</b> Coloca / selecciona una defensa</div>
+          <div><b>1 2 3</b> Elige cañón / torre / Huáscar</div>
+          <div><b>U / V</b> Mejora o vende la defensa elegida</div>
+          <div><b>Q</b> Furia de Grau · <b>H</b> reparar fuerte</div>
+          <div><b>Enter</b> Oleada · <b>P</b> pausa · <b>F</b> x2 · <b>M</b> sonido</div>
+          <div><b>🎙️ Voz</b> "torre tres", "cañón uno", "mejorar"</div>
+        </div>
+        <div class="diffSel">
+          <div class="diffOpt" data-diff="facil"><div class="dn">Fácil</div><div class="dd">Más vida y recursos</div></div>
+          <div class="diffOpt sel" data-diff="normal"><div class="dn">Normal</div><div class="dd">Equilibrado</div></div>
+          <div class="diffOpt" data-diff="dificil"><div class="dn">Difícil</div><div class="dd">Enemigos duros, menos recursos</div></div>
+        </div>
+        <div class="diffLbl">Dificultad <span id="diffLblV">Normal</span> · tecla <b>D</b> para cambiar</div>
+        <div id="menuRecord" class="menuRecord">Aún sin récord</div>
+        <div class="achBox">
+          <div class="achHd">🏅 Medallas <span id="achCount" class="achCount">0 / 10</span></div>
+          <div id="achGrid" class="achGrid"></div>
+        </div>
+        <div class="row" style="margin-bottom:14px">
+          <input class="nameIn" id="nameIn" maxlength="34" placeholder="Tu nombre y apellido" />
+        </div>
+        <div class="row">
+          <button class="btn" id="playBtn">▶ Comenzar campaña</button>
+          <button class="btn ghost" id="voiceBtn2">🎙️ Activar voz</button>
+          <button class="btn ghost" id="wipeBtn" title="Borra el récord y las estadísticas guardadas">🗑️ Borrar récords</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Intermedio histórico -->
+    <div class="overlay" id="ovInter">
+      <div class="card">
+        <div class="eyebrow" id="inEye">Contexto histórico</div>
+        <h1 id="inTitle">Título</h1>
+        <p id="inBody">Texto.</p>
+        <div class="quote" id="inQuote" style="display:none"></div>
+        <div class="row">
+          <button class="btn" id="interBtn">Iniciar Nivel 1</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fin (victoria / derrota) -->
+    <div class="overlay" id="ovEnd">
+      <div class="card">
+        <div class="eyebrow" id="endEye">Resultado</div>
+        <h1 id="endTitle">Fin</h1>
+        <p id="endBody"></p>
+        <div class="quote" id="endQuote" style="display:none"></div>
+        <div class="endStats">
+          <div><div class="k">Puntaje</div><div class="v" id="endScore">0</div></div>
+          <div><div class="k">Nivel alcanzado</div><div class="v" id="endLevel">1</div></div>
+          <div><div class="k">Récord</div><div class="v" id="endRecordVal">0</div></div>
+        </div>
+        <div id="endRecordTag" class="recordTag" style="display:none">★ ¡NUEVO RÉCORD!</div>
+        <div class="achBox">
+          <div class="achHd">🏅 Medallas <span id="achCountEnd" class="achCount">0 / 10</span></div>
+          <div id="achGridEnd" class="achGrid"></div>
+        </div>
+        <div class="row"><button class="btn" id="endBtn">↻ Jugar de nuevo</button></div>
+      </div>
+    </div>
+
+    <!-- UI de escenas cinemáticas (intro / rescate / créditos) -->
+    <div id="cineUI">
+      <div id="introUI" class="cineRow"><button class="btn" id="introBtn">▶ Continuar</button></div>
+      <div id="rescueUI" class="cineRow">
+        <button class="btn" id="rescueYes">⚓ Ordenar el rescate</button>
+        <button class="btn ghost" id="rescueNo">Seguir la navegación</button>
+      </div>
+      <div id="rescueNext" class="cineRow"><button class="btn" id="rescueContBtn">▶ Continuar</button></div>
+      <div id="creditsUI" class="cineRow"><button class="btn" id="creditsBtn">↻ Volver al menú</button></div>
+    </div>
+  </div>
+
+  <!-- Dock de defensas -->
+  <div id="dock">
+    <div class="unit" data-type="canon">
+      <img id="ic_canon" alt="Cañón"/>
+      <div><div class="nm">Cañón costero</div><div class="meta">Daño bajo · rápido de poner</div><div class="cost" id="c_canon">S/.50</div></div>
+      <span class="key">1</span>
+    </div>
+    <div class="unit" data-type="torre">
+      <img id="ic_torre" alt="Torre"/>
+      <div><div class="nm">Torre artillada</div><div class="meta">Daño medio · más alcance</div><div class="cost" id="c_torre">S/.110</div></div>
+      <span class="key">2</span>
+    </div>
+    <div class="unit" data-type="huascar">
+      <img id="ic_huascar" alt="Huáscar"/>
+      <div><div class="nm">Huáscar auxiliar</div><div class="meta">Daño alto · área</div><div class="cost" id="c_huascar">S/.180</div></div>
+      <span class="key">3</span>
+    </div>
+    <button id="startBtn">⚓ Iniciar oleada</button>
+    <div class="hint" id="hint">Pulsa <b>Iniciar oleada</b> y coloca tus defensas en los carriles <b>mientras los barcos avanzan</b>. <b>Q</b> Furia · <b>H</b> reparar.</div>
+  </div>
+</div>
+
+  <!-- ============================================================
+       JavaScript puro (vanilla) — sin frameworks ni librerías.
+       1) assets.js  → sprites pixel-art en base64 (datos)
+       2) game.js    → toda la lógica del juego
+       El orden importa: assets.js DEBE cargarse antes que game.js.
+       ============================================================ -->
+  <script src="js/assets.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

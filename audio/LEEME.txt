@@ -1,0 +1,45 @@
+================================================================
+  CARPETA DE AUDIO  ·  Defensa del Huáscar
+================================================================
+Estos son los audios que usa el juego. Cada uno está conectado a
+una jugada concreta. Si falta alguno, el juego sigue funcionando:
+ese sonido se reemplaza por un efecto sintetizado de respaldo.
+
+  --- EFECTOS (disparos / impactos) ---
+  CanonCostero.mp3      Disparo del Cañón costero (defensa 1).
+  TorreArtillera.mp3    Disparo de la Torre artillada (defensa 2).
+  HuscarDisparos.mp3    Disparo del Huáscar auxiliar (defensa 3).
+  FuegoEnemigo.mp3      Impacto enemigo al chocar contra el fuerte.
+
+  --- MÚSICA ---
+  MenuMusica.mp3             (OPCIONAL) Música del MENÚ principal. Si no
+                             la pones, el menú usa la música general.
+  MusicaDelJuegoGeneral.mp3  Música de combate (niveles 1, 2 y 3).
+  PeleaFinal.mp3             Música del jefe (Almirante Cochrane).
+
+  --- AMBIENTE (bucle de fondo) ---
+  AmbienteDia.mp3       Ambiente marino diurno (niveles 1 y 2).
+  AmbienteNoche.mp3     Tormenta nocturna (nivel 3).
+
+  --- VOZ ---
+  Narrador.mp3          Voz del narrador en los créditos. El scroll
+                        de los créditos se ajusta solo para durar lo
+                        mismo que este audio.
+  VictoriaCreditos.mp3  Música de fondo de los créditos (volumen bajo
+                        para no tapar la voz del narrador).
+  Truenos.mp3           Trueno al caer un relámpago (nivel 3, noche).
+  MenuMusica.mp3        (OPCIONAL) música del menú principal.
+
+El botón "🔊 Sonido" y la tecla M activan/silencian TODO el audio
+(música + ambiente + efectos).
+
+----------------------------------------------------------------
+IMPORTANTE: para que los .mp3 carguen, abre el juego con un
+servidor local (recomendado) en lugar de doble clic:
+  1) Instala la extensión "Live Server" en VS Code y pulsa
+     "Go Live"  — O —
+  2) En la carpeta raíz del proyecto abre una terminal y ejecuta:
+        python -m http.server 8000
+     luego entra a  http://localhost:8000  en Chrome.
+Con doble clic (file://) algunos navegadores bloquean el audio.
+================================================================
