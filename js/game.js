@@ -289,6 +289,13 @@ function toggleSpeed(){
   G.speed = G.speed===1?2:1; syncSpeedBtn();
   toast(G.speed===2?'» <b>Velocidad x2</b>':'» Velocidad normal');
 }
+/* Fija una velocidad concreta (1 o 2) — usado por voz "velocidad 1 / 2" */
+function setSpeedValue(v){
+  if(G.screen!=='play'){ return; }
+  if(G.phase!=='combat'){ toast('La velocidad x2 solo aplica en combate'); return; }
+  G.speed = (v===2)?2:1; syncSpeedBtn();
+  toast(G.speed===2?'» <b>Velocidad x2</b>':'» Velocidad normal');
+}
 function syncSpeedBtn(){ const b=$('ffBtn'); if(!b) return;
   b.classList.toggle('on', G.speed===2); b.textContent = G.speed===2?'» x2':'» Veloc.'; }
 function nextWaveComposition(){
@@ -494,6 +501,7 @@ function ready(){
   PROG.load(); PROG.renderMenu();           // récord y estadísticas
   ACH.load(); ACH.renderGallery('achGrid'); // logros / medallas
   if(PROG.data.name) $('nameIn').value=PROG.data.name;
+  loadVolume();                             // volumen guardado
   startIntro();
   if(window.AUD) AUD.playIntroAmbient();    // intento de ambiente al abrir (puede bloquearlo el navegador)
   armarDesbloqueoAudio();                   // …si lo bloquea, arranca al primer gesto
@@ -509,6 +517,8 @@ function armarDesbloqueoAudio(){
     if(_audioArmado) return; _audioArmado=true;
     if(window.SND) SND.enableFromGesture();
     if(window.AUD && (G.screen==='intro' || G.screen==='menu')) AUD.playIntroAmbient();
+    // si la voz estaba activada en una sesión previa, reactivarla automáticamente
+    try{ if(!G.voiceOn && G.voiceSupported && localStorage.getItem('huascar_voice')==='1') setVoice(true); }catch(e){}
   };
   ['pointerdown','keydown','touchstart'].forEach(ev=>document.addEventListener(ev, go, {once:true}));
 }
@@ -1203,12 +1213,29 @@ function drawCreditBlock(b,y){
 }
 
 function drawLanes(){
+  // separadores de carril (horizontales)
   for(let i=1;i<LANES;i++){
     const y=i*laneH;
     ctx.strokeStyle='rgba(8,18,28,0.35)'; ctx.lineWidth=2;
     ctx.setLineDash([10,10]); ctx.beginPath();
     ctx.moveTo(gridX0,y); ctx.lineTo(W,y); ctx.stroke(); ctx.setLineDash([]);
   }
+  if(G.screen!=='play') return;
+  // --- cuadrícula tipo ajedrez (muy disimulada) ---
+  for(let c=0;c<COLS;c++){
+    const x=gridX0+c*cellW;
+    for(let l=0;l<LANES;l++){                      // tablero de tono alterno, casi imperceptible
+      if((c+l)%2===0){ ctx.fillStyle='rgba(236,227,207,0.035)'; ctx.fillRect(x, l*laneH, cellW, laneH); }
+    }
+    if(c>0){ ctx.strokeStyle='rgba(8,18,28,0.16)'; ctx.lineWidth=1; ctx.setLineDash([6,8]);
+      ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); ctx.setLineDash([]); }
+  }
+  // etiquetas discretas: columnas A–G arriba, filas 1–5 a la izquierda
+  ctx.fillStyle='rgba(236,227,207,0.17)'; ctx.font='bold 13px '+css('--mono');
+  ctx.textAlign='center';
+  for(let c=0;c<COLS;c++) ctx.fillText(COLW[c], cellCX(c), 16);
+  ctx.textAlign='left';
+  for(let l=0;l<LANES;l++) ctx.fillText(String(l+1), gridX0+5, l*laneH+18);
 }
 
 function drawFort(){
@@ -1403,6 +1430,10 @@ function drawPreview(){
   ctx.fillRect(Math.min(W,x+def.range)-2, y-laneH/2+6, 2, laneH-12);
   // fantasma
   ctx.globalAlpha=0.55; spr(IMG[def.spr], x, y-4, def.spr==='huascar'?96:80); ctx.globalAlpha=1;
+  // coordenada de la casilla (para referenciarla por voz)
+  ctx.fillStyle = ok?'rgba(199,154,75,0.95)':'rgba(224,86,58,0.95)';
+  ctx.font='bold 13px '+css('--mono'); ctx.textAlign='center';
+  ctx.fillText(COLW[c]+(l+1), x, l*laneH+18); ctx.textAlign='left';
 }
 
 /* Vista previa de la próxima oleada (en preparación y en el respiro) */
@@ -1564,7 +1595,7 @@ function toggleSound(){
    ================================================================= */
 const SND = (()=>{
   let ctx=null, master=null, musicGain=null, sfxGain=null;
-  let enabled=true, musicOn=true, started=false, schedTimer=null, step=0, nextTime=0;
+  let enabled=true, musicOn=true, started=false, schedTimer=null, step=0, nextTime=0, masterVol=0.9;
   const BPM=98, beat=60/BPM;
   const CH=[[220.0,261.63,329.63],[174.61,220.0,261.63],[261.63,329.63,392.0],[196.0,246.94,392.0]];
   const BASS=[110.0,87.31,130.81,98.0];
@@ -1573,7 +1604,7 @@ const SND = (()=>{
     if(ctx) return;
     const AC=window.AudioContext||window.webkitAudioContext; if(!AC){ enabled=false; return; }
     ctx=new AC();
-    master=ctx.createGain(); master.gain.value=0.9; master.connect(ctx.destination);
+    master=ctx.createGain(); master.gain.value=masterVol; master.connect(ctx.destination);
     musicGain=ctx.createGain(); musicGain.gain.value=0.0001; musicGain.connect(master);
     sfxGain=ctx.createGain(); sfxGain.gain.value=0.9; sfxGain.connect(master);
   }
@@ -1646,6 +1677,7 @@ const SND = (()=>{
       slide('sine',70,26,t+0.05,1.1,0.5);                 // sub-grave que cae
       tone('triangle',90,t+0.03,0.45,0.16); },
     isOn(){ return enabled; },
+    setVolume(v){ masterVol=clamp(v,0,1); if(master&&ctx) master.gain.setTargetAtTime(masterVol, ctx.currentTime, 0.05); },
     duck(v){ if(musicGain&&ctx) musicGain.gain.setTargetAtTime(0.42*v, ctx.currentTime, 0.3); },
   };
 })();
@@ -1669,7 +1701,7 @@ window.SND=SND;
      Narracion.mp3             → voz de la narradora en los créditos
    ================================================================= */
 const AUD = (()=>{
-  let on=true; const master=0.9;
+  let on=true, master=0.9;
   const FILE = {
     menu:        'audio/MenuMusica.mp3',
     musicGeneral:'audio/MusicaDelJuegoGeneral.mp3',
@@ -1779,6 +1811,12 @@ const AUD = (()=>{
     curMusic=key; startTrack(trk[key], eff(VOL.menu), 800);
     if(window.SND) SND.stopMusic();
   }
+  /* Volumen general (0..1): ajusta el master y refresca las pistas en curso */
+  function setMaster(v){
+    master=clamp(v,0,1);
+    if(curMusic && trk[curMusic] && !trk[curMusic].paused) trk[curMusic].volume = eff(VOL[curMusic]||0.5);
+    if(curAmbient && trk[curAmbient] && !trk[curAmbient].paused) trk[curAmbient].volume = eff(VOL[curAmbient]||0.4);
+  }
   function pauseAll(){ for(const k in trk){ try{ if(!trk[k].paused) trk[k].pause(); }catch(e){} } }
   function resumeAll(){
     if(!on) return;
@@ -1812,7 +1850,7 @@ const AUD = (()=>{
   function stopAll(){ for(const k in trk){ try{ trk[k].pause(); }catch(e){} } curMusic=null; curAmbient=null; if(window.SND) SND.stopMusic(); }
 
   return {
-    init, playMusic, playAmbient, stopAmbient, combatEnd, creditsBed, playMenu, playIntroAmbient, pauseAll, resumeAll, sfx,
+    init, playMusic, playAmbient, stopAmbient, combatEnd, creditsBed, playMenu, playIntroAmbient, setMaster, pauseAll, resumeAll, sfx,
     playNarration(){ return play1('narration'); }, stopNarration(){ const a=trk.narration; if(a){ try{ a.pause(); }catch(e){} } },
     narrationEl(){ return trk.narration; },
     setOn(v){ on=v; if(!on) pauseAll(); else resumeAll(); },
@@ -1849,9 +1887,50 @@ function togglePause(){
   if(G.screen!=='play') return;
   paused=!paused; G.running=!paused && G.phase==='combat';
   $('pauseBtn').textContent=paused?'▶ Reanudar':'⏸ Pausa';
-  if(paused){ G.banner={text:'PAUSA', sub:'Pulsa P o Reanudar', t:9999}; if(window.AUD) AUD.pauseAll(); }
-  else { if(G.banner&&G.banner.text==='PAUSA') G.banner=null; if(window.AUD && G.phase==='combat') AUD.resumeAll(); }
+  const ov=$('ovPause');
+  if(paused){ if(ov) ov.classList.add('show'); syncPausePanel(); if(window.AUD) AUD.pauseAll(); }
+  else { if(ov) ov.classList.remove('show'); if(window.AUD && G.phase==='combat') AUD.resumeAll(); }
 }
+/* Refresca los botones del panel de pausa con el estado actual */
+function syncPausePanel(){
+  const ps=$('pSound'); if(ps){ ps.textContent = (window.SND && SND.isMuted && SND.isMuted())?'🔇 Sonido: OFF':'🔊 Sonido: ON'; }
+  const px=$('pSpeed'); if(px){ px.textContent = (G.speed===2)?'» Velocidad: x2':'» Velocidad: x1'; px.classList.toggle('on', G.speed===2); }
+}
+/* Acciones del panel de pausa (reutilizadas por botones y por voz) */
+function pauseResume(){ if(paused) togglePause(); }
+function pauseRestart(){ paused=false; $('ovPause').classList.remove('show'); $('pauseBtn').textContent='⏸ Pausa'; if(window.AUD) AUD.combatEnd(); startLevel(); }
+function pauseExit(){ paused=false; $('ovPause').classList.remove('show'); $('pauseBtn').textContent='⏸ Pausa'; goToMenu(); }
+/* Volumen por voz (subir/bajar/poner N%). Devuelve true si lo manejó */
+function handleVolumeVoice(s){
+  if(!/vol/.test(s)) return false;
+  const sl=$('volSlider'); let cur=sl?+sl.value:90, changed=false;
+  if(/sub|sube|mas|alto|arriba|aument/.test(s)){ cur=clamp(cur+10,0,100); changed=true; }
+  else if(/baj|baja|menos|bajo|abajo|reduc/.test(s)){ cur=clamp(cur-10,0,100); changed=true; }
+  else { const m=s.match(/(\d{1,3})/); if(m){ cur=clamp(+m[1],0,100); changed=true; } }
+  if(!changed) return false;
+  if(sl) sl.value=cur; setGameVolume(cur); toast('🔊 Volumen: <b>'+cur+'%</b>'); return true;
+}
+
+/* Volumen general del juego (0..100), guardado en el navegador */
+function setGameVolume(pct){
+  const v=clamp(pct/100,0,1);
+  if(window.AUD) AUD.setMaster(v);
+  if(window.SND) SND.setVolume(v);
+  const lbl=$('volVal'); if(lbl) lbl.textContent=Math.round(pct)+'%';
+  try{ localStorage.setItem('huascar_vol', String(Math.round(pct))); }catch(e){}
+}
+function loadVolume(){
+  let pct=90; try{ const s=localStorage.getItem('huascar_vol'); if(s!=null && isFinite(+s)) pct=clamp(+s,0,100); }catch(e){}
+  const sl=$('volSlider'); if(sl) sl.value=pct;
+  setGameVolume(pct);
+}
+/* Listeners del panel de pausa */
+{ const sl=$('volSlider'); if(sl) sl.addEventListener('input', e=>setGameVolume(+e.target.value)); }
+{ const b=$('pResume'); if(b) b.addEventListener('click', pauseResume); }
+{ const b=$('pSound');  if(b) b.addEventListener('click', ()=>{ toggleSound(); syncPausePanel(); }); }
+{ const b=$('pSpeed');  if(b) b.addEventListener('click', ()=>{ toggleSpeed(); syncPausePanel(); }); }
+{ const b=$('pRestart'); if(b) b.addEventListener('click', pauseRestart); }
+{ const b=$('pExit'); if(b) b.addEventListener('click', pauseExit); }
 
 /* =================================================================
    CONTROL POR VOZ  (Web Speech API)
@@ -1878,49 +1957,146 @@ function toggleVoice(){
 }
 function setVoice(on){
   G.voiceOn=on;
+  try{ localStorage.setItem('huascar_voice', on?'1':'0'); }catch(e){}   // recordar preferencia
   $('voiceBtn').classList.toggle('on', on);
   $('voiceLbl').textContent='Voz: '+(on?'ON':'OFF');
   if(on){
     if(!G.recog) G.recog=setupRecog();
-    try{ G.recog.start(); toast('🎙️ <b>Voz activada.</b> Di: "torre tres", "cañón uno", "iniciar"'); }
+    try{ G.recog.start(); toast('🎙️ <b>Voz activada.</b> Di: "iniciar", "torre C3", "mejorar B2", "vender A4", "velocidad"'); }
     catch(e){}
   } else if(G.recog){ try{ G.recog.stop(); }catch(e){} }
 }
 
 const NUMW={ uno:0, una:0, un:0, dos:1, tres:2, cuatro:3, cinco:4,
              '1':0,'2':1,'3':2,'4':3,'5':4 };
+const COLNUM={ uno:0,una:0,un:0,dos:1,tres:2,cuatro:3,cinco:4,seis:5,siete:6,
+               '1':0,'2':1,'3':2,'4':3,'5':4,'6':5,'7':6 };
+const COLW='ABCDEFG';                        // letras de columna (estilo ajedrez)
+// formas habladas (deletreadas) de las letras de columna: Be/Ve, Ce/Se, De, Efe, Ge/Je
+// (las letras sueltas a–g se detectan aparte con regex, igual que "c4"/"c 4")
+const COLWORDS=[['be',1],['ve',1],['ce',2],['se',2],['de',3],['efe',5],['ge',6],['je',6]];
+function coordLabel(col,lane){ return COLW[col]+(lane+1); }   // p.ej. C3
+
 function parseCommand(raw){
   const s=noAccent(raw.toLowerCase());
-  let type=null, lane=null, action=null;
+
+  // ===== MENÚ DE INICIO: nombre, dificultad, récords, volumen e iniciar por voz =====
+  if(G.screen==='menu'){
+    const nm = raw.match(/(?:me\s+llamo|mi\s+nombre(?:\s+es)?|ll[aá]mame|nombre|soy)\s+(.+)/i);
+    if(nm){ const val=nm[1].replace(/[.,]+$/,'').trim().slice(0,34);
+      if(val){ $('nameIn').value=val; G.playerName=val; toast('🎙️ Nombre: <b>'+val+'</b>'); } return; }
+    // borrar récords / progreso
+    if(/borra|elimina|resetea|limpia/.test(s) && /record|progreso|medalla|puntaj|estadist/.test(s)){
+      PROG.wipe(); ACH.wipe(); PROG.renderMenu(); ACH.renderGallery('achGrid'); toast('🗑️ <b>Récords borrados</b>'); return; }
+    // cambiar dificultad (difícil antes que fácil; "dificil" no contiene "facil")
+    if(/dificil|dificiles|duro|alta/.test(s)){ setDiff('dificil'); toast('🎚️ Dificultad: <b>Difícil</b>'); return; }
+    if(/facil|sencill/.test(s)){ setDiff('facil'); toast('🎚️ Dificultad: <b>Fácil</b>'); return; }
+    if(/normal|medio|intermedi/.test(s)){ setDiff('normal'); toast('🎚️ Dificultad: <b>Normal</b>'); return; }
+    if(handleVolumeVoice(s)) return;
+    if(/mutea|silenci|callar|sonido/.test(s)){ toggleSound(); toast(SND.isMuted&&SND.isMuted()?'🔇 <b>Silencio</b>':'🔊 <b>Sonido</b>'); return; }
+    if(/comenz|empez|inici|jugar|jueg|campan|partida|arranca|play/.test(s)){ if(window.SND) SND.enableFromGesture(); startCampaign(); return; }
+    return;
+  }
+  // ===== INTERMEDIO HISTÓRICO =====
+  if(G.screen==='inter'){
+    if(/continu|inici|empez|comenz|sigue|siguiente|jugar|avanza/.test(s)){ interContinue(); toast('🎙️ <b>Continuar</b>'); }
+    return;
+  }
+  // ===== EN PAUSA: solo volumen / reanudar / reiniciar / salir (bloquea furia, colocar, etc.) =====
+  if(G.screen==='play' && paused){
+    if(/reinici|de nuevo|otra vez|empezar de nuevo/.test(s)){ pauseRestart(); toast('🎙️ <b>Reiniciar nivel</b>'); return; }
+    if(/menu|salir|principal|abandona/.test(s)){ pauseExit(); toast('🎙️ <b>Salir al menú</b>'); return; }
+    if(/reanud|continu|despausa|quita.*pausa|sigue|seguir/.test(s)){ pauseResume(); return; }
+    if(handleVolumeVoice(s)) return;
+    if(/silenci|mutea|callar|sonido|apaga.*sonido/.test(s)){ toggleSound(); syncPausePanel(); return; }
+    return;   // ⛔ en pausa NO se permiten comandos de combate
+  }
+  // ===== INTRO (pantalla de apertura) → continuar al menú =====
+  if(G.screen==='intro'){
+    if(/continu|comenz|empez|inici|sigue|siguiente|adelante|menu|jugar|entrar/.test(s)){ if(window.SND) SND.enableFromGesture(); goToMenu(); }
+    return;
+  }
+  // ===== ESCENA DE RESCATE: la DECISIÓN FINAL por voz =====
+  if(G.screen==='rescue'){
+    if(rescPhase==='choice'){
+      if(/seguir|navega|rumbo|ignora|\bno\b|avanza|dejal|dejar/.test(s)){ decideRescue(false); toast('🎙️ <b>Seguir la navegación</b>'); }
+      else if(/rescat|salva|socorr|ordena|\bsi\b|claro|hazlo|ayuda|bote/.test(s)){ decideRescue(true); toast('🎙️ <b>¡Ordenar el rescate!</b>'); }
+    } else if(rescPhase==='message'){
+      if(/continu|sigue|siguiente|credito|adelante|fin/.test(s)){ startCredits(); }
+    }
+    return;
+  }
+  // ===== CRÉDITOS → volver al menú =====
+  if(G.screen==='credits'){
+    if(/menu|volver|salir|principal|inicio|termina|fin/.test(s)){ goToMenu(); }
+    return;
+  }
+  // ===== FIN (derrota): jugar de nuevo / volver al menú =====
+  if(G.screen==='end'){
+    if(/jugar|nuevo|otra vez|reintenta|reinici|volver|menu|continu|de nuevo/.test(s)){ goToMenu(); toast('🎙️ <b>Jugar de nuevo</b>'); }
+    return;
+  }
+  if(G.screen!=='play') return;   // cualquier otra pantalla: sin comandos de juego
+
+  // ===== COMBATE / PREPARACIÓN =====
+  let s2=s, type=null, col=null, lane=null, action=null;
   if(/canon|cano|canion/.test(s)) type='canon';
   else if(/torre/.test(s)) type='torre';
   else if(/huascar|monitor|guascar|buque/.test(s)) type='huascar';
-  for(const w in NUMW){ if(new RegExp('\\b'+w+'\\b').test(s)){ lane=NUMW[w]; break; } }
-  if(/inici|empez|comenz|ataqu|oleada|fuego|avanz/.test(s)) action='start';
+  // "columna N" / "fila N" (se quitan del texto para no confundir el número de carril)
+  let m=s2.match(/\bcolumna\s+([a-z0-9]+)/); if(m){ if(COLNUM[m[1]]!=null) col=COLNUM[m[1]]; s2=s2.replace(m[0],' '); }
+  m=s2.match(/\bfila\s+([a-z0-9]+)/);         if(m){ if(NUMW[m[1]]!=null) lane=NUMW[m[1]]; s2=s2.replace(m[0],' '); }
+  // coordenada letra+número pegada o separada: "c4", "c 4", "b 5"
+  if(col===null){ const cm=s2.match(/\b([a-g])\s*([1-7])\b/); if(cm){ col=cm[1].charCodeAt(0)-97; if(lane===null) lane=+cm[2]-1; s2=s2.replace(cm[0],' '); } }
+  // letra deletreada (be/ce/de/efe/ge…)
+  if(col===null){ for(const [w,idx] of COLWORDS){ const re=new RegExp('\\b'+w+'\\b'); if(re.test(s2)){ col=idx; s2=s2.replace(re,' '); break; } } }
+  // letra suelta a–g
+  if(col===null){ const lm=s2.match(/\b([a-g])\b/); if(lm){ col=lm[1].charCodeAt(0)-97; s2=s2.replace(lm[0],' '); } }
+  // carril por número suelto
+  if(lane===null){ for(const w in NUMW){ if(new RegExp('\\b'+w+'\\b').test(s2)){ lane=NUMW[w]; break; } } }
+  if(col!=null) col=clamp(col,0,COLS-1);
+  if(lane!=null) lane=clamp(lane,0,LANES-1);
+  const hasCell = (col!=null && lane!=null);
+  if(/inici|empez|comenz|ataqu|oleada|avanz/.test(s)) action='start';
   else if(/pausa|deten|alto/.test(s)) action='pause';
-  else if(/continu|reanud|sigue|siguiente/.test(s)) action='continue';
+  else if(/mutea|silenci|callar|quita.*sonido|activa.*sonido|sonido/.test(s)) action='mute';
+  else if(/velocidad|rapido|acelera|turbo|x dos|por dos|x uno|por uno|lento|despacio/.test(s)) action='speed';
   else if(/mejor|subir|upgrade/.test(s)) action='upgrade';
   else if(/vender|venta|retira/.test(s)) action='sell';
   else if(/furia|grau|definitiv|especial/.test(s)) action='furia';
-  else if(/repara|repare|repari|curar|arregla/.test(s)) action='repair';
+  else if(/repara|repare|repari|cura|sana|salud|vida|arregla|restaura|recupera/.test(s)) action='repair';
 
-  // ejecutar
-  if(G.screen==='inter' && action==='continue'){ interContinue(); toast('🎙️ <b>Continuar</b>'); return; }
-  if(action==='start'){ if(G.screen==='play'&&G.phase==='prep'){ beginCombat(); } return; }
+  if(action==='start'){ if(G.phase==='prep') beginCombat(); return; }
   if(action==='pause'){ togglePause(); toast('🎙️ <b>Pausa</b>'); return; }
+  if(action==='mute'){ toggleSound(); toast(SND.isMuted&&SND.isMuted()?'🔇 <b>Silencio</b>':'🔊 <b>Sonido</b>'); return; }
+  if(action==='speed'){
+    if(/velocidad\s*2|velocidad\s*dos|x\s*2|x\s*dos|por dos|rapido|acelera|turbo/.test(s)) setSpeedValue(2);
+    else if(/velocidad\s*1|velocidad\s*uno|x\s*1|x\s*uno|por uno|lento|despacio|normal/.test(s)) setSpeedValue(1);
+    else toggleSpeed();   // "velocidad" a secas → alterna (la dice de nuevo y baja)
+    return;
+  }
   if(action==='furia'){ furiaDeGrau(); return; }
   if(action==='repair'){ repararFuerte(); return; }
-  if(action==='upgrade'){ if(G.selTower){ upgradeTower(G.selTower); toast('🎙️ <b>Mejorar</b>'); } else toast('🎙️ Toca una defensa para seleccionarla'); return; }
-  if(action==='sell'){ if(G.selTower){ sellTower(G.selTower); toast('🎙️ <b>Vender</b>'); } else toast('🎙️ Toca una defensa para seleccionarla'); return; }
-
-  if(type && lane!==null && G.screen==='play'){
-    placeVoice(type, lane);
-    toast('🎙️ <b>'+TOWERS[type].name+'</b> → carril '+(lane+1));
-  } else if(type){
-    G.selected=type; syncDockSel();
-    toast('🎙️ Seleccionado: <b>'+TOWERS[type].name+'</b> (di un número de carril)');
-  } else if(lane!==null && G.screen==='play'){
-    placeVoice(G.selected, lane);
-    toast('🎙️ '+TOWERS[G.selected].name+' → carril '+(lane+1));
+  if(action==='upgrade' || action==='sell'){
+    const tw = hasCell ? findTower(col,lane) : G.selTower;
+    if(!tw){ toast('🎙️ No hay defensa ahí · di p.ej. "'+(action==='upgrade'?'mejorar':'vender')+' C3"'); return; }
+    G.selTower=tw; const lab=coordLabel(tw.col,tw.lane);
+    if(action==='upgrade'){ upgradeTower(tw); toast('🎙️ <b>Mejorar</b> '+lab); }
+    else { sellTower(tw); toast('🎙️ <b>Vender</b> '+lab); }
+    return;
   }
+  // colocar en casilla exacta (con tipo)
+  if(type && hasCell){ G.selected=type; syncDockSel();
+    if(tryPlace(col,lane)){ G.selTower=null; toast('🎙️ <b>'+TOWERS[type].name+'</b> → '+coordLabel(col,lane)); } return; }
+  // colocar en un carril (primera casilla libre)
+  if(type && lane!=null){ placeVoice(type, lane); toast('🎙️ <b>'+TOWERS[type].name+'</b> → carril '+(lane+1)); return; }
+  // solo seleccionar el tipo en el dock
+  if(type){ G.selected=type; syncDockSel(); toast('🎙️ Seleccionado: <b>'+TOWERS[type].name+'</b> (di una casilla, p.ej. C3)'); return; }
+  // SOLO COORDENADA (p.ej. "D4"): si hay torre la SELECCIONA, si está vacía COLOCA la defensa elegida
+  if(hasCell){ const tw=findTower(col,lane);
+    if(tw){ G.selTower=tw; toast('🎙️ Seleccionada '+coordLabel(col,lane)+' · di "mejorar" o "vender"'); }
+    else if(tryPlace(col,lane)){ G.selTower=null; toast('🎙️ <b>'+TOWERS[G.selected].name+'</b> → '+coordLabel(col,lane)); }
+    return; }
+  // solo carril
+  if(lane!=null){ placeVoice(G.selected, lane); toast('🎙️ '+TOWERS[G.selected].name+' → carril '+(lane+1)); }
 }

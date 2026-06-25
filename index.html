@@ -118,6 +118,28 @@
       </div>
     </div>
 
+    <!-- Panel de PAUSA (ajustes + acciones) -->
+    <div class="overlay" id="ovPause">
+      <div class="card">
+        <div class="eyebrow">Juego en pausa</div>
+        <h1>⏸ Pausa</h1>
+        <div class="setRow">
+          <span class="setLbl">🔊 Volumen</span>
+          <input type="range" id="volSlider" min="0" max="100" value="90" />
+          <span class="setVal" id="volVal">90%</span>
+        </div>
+        <div class="row" style="margin:4px 0 14px">
+          <button class="tbtn" id="pSound">🔊 Sonido: ON</button>
+          <button class="tbtn" id="pSpeed">» Velocidad: x1</button>
+        </div>
+        <div class="row">
+          <button class="btn" id="pResume">▶ Reanudar</button>
+          <button class="btn ghost" id="pRestart">↻ Reiniciar nivel</button>
+          <button class="btn ghost" id="pExit">⏏ Salir al menú</button>
+        </div>
+      </div>
+    </div>
+
     <!-- UI de escenas cinemáticas (intro / rescate / créditos) -->
     <div id="cineUI">
       <div id="introUI" class="cineRow"><button class="btn" id="introBtn">▶ Continuar</button></div>

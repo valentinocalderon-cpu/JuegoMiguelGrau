@@ -220,3 +220,15 @@
   .medal .lock{ position:absolute; top:3px; right:5px; font-size:9px; color:#52606a; }
   .medal.got .lock{ display:none; }
   @media (max-width:560px){ .achGrid{ grid-template-columns:repeat(3,1fr); } #achToast{ width:240px; } }
+
+  /* ---------- Panel de PAUSA: ajustes ---------- */
+  .setRow{ display:flex; align-items:center; gap:12px; margin:10px 0; }
+  .setRow .setLbl{ font-size:14px; color:var(--parch); min-width:104px; }
+  .setRow .setVal{ font-family:var(--mono); color:var(--brass); font-weight:700; min-width:46px; text-align:right; }
+  .setRow input[type=range]{ flex:1; height:6px; -webkit-appearance:none; appearance:none;
+    background:#08161f; border:1px solid #2a5067; border-radius:6px; outline:none; }
+  .setRow input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; appearance:none;
+    width:18px; height:18px; border-radius:50%; background:var(--brass); border:2px solid #10202b;
+    cursor:pointer; box-shadow:0 0 6px rgba(199,154,75,.6); }
+  .setRow input[type=range]::-moz-range-thumb{ width:18px; height:18px; border-radius:50%;
+    background:var(--brass); border:2px solid #10202b; cursor:pointer; }
